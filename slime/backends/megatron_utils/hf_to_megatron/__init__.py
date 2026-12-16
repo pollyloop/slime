@@ -43,10 +43,10 @@ def supports_hf_weight_loading(path: str | Path) -> bool:
     return config.model_type in _LOADERS
 
 
-def load_hf_weights(args, model, path: str | Path) -> None:
+def load_hf_weights(args, model, path: str | Path, name_filter=None) -> None:
     config = load_hf_config(path, trust_remote_code=True)
     try:
         get_hf_tensor = _LOADERS[config.model_type]
     except KeyError as exc:
         raise ValueError(f"Unsupported HuggingFace model type: {config.model_type}") from exc
-    load_model_hf_weights(args, model, path, config, get_hf_tensor)
+    load_model_hf_weights(args, model, path, config, get_hf_tensor, name_filter=name_filter)
