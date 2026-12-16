@@ -60,6 +60,15 @@ class CodexHarness(BaseHarness):
     )
 
     async def install_cli(self, sb: Sandbox) -> None:
+        if os.environ.get("SLIME_AGENT_SKIP_CLI_INSTALL") == "1":
+            # Toolchain prebaked into the task rootfs: only verify it is usable.
+            await sb.exec(
+                "[ -x /opt/codex/bin/codex ] && codex --version >/dev/null",
+                user="root",
+                timeout=60,
+                check=True,
+            )
+            return
         if archive := os.environ.get(self.native_tarball_env):
             # Official @openai/codex platform npm archive: keep the sibling
             # resources/tools beside bin/codex. This is an offline install and
