@@ -31,7 +31,10 @@ WORKDIR /root/
 
 # ======================================== Apt dependencies =============================================
 
-RUN apt-get update && apt-get install -y --no-install-recommends \
+RUN for i in 1 2 3 4 5; do \
+      apt-get update -o Acquire::Retries=10 && break || sleep 10; \
+    done && \
+    apt-get install -y --no-install-recommends \
       nvtop rsync dnsutils prometheus libdw-dev libelf-dev "cuda-compat-13-0=${CUDA_COMPAT_VERSION}" && \
     rm -rf /var/lib/apt/lists/*
 COPY docker/cuda-compat.sh docker/entrypoint.sh /opt/slime/
@@ -78,12 +81,9 @@ RUN TMS_CUDA_MAJOR="${TMS_CUDA_MAJOR:-$(python -c 'import torch; print(torch.ver
     pip install git+https://github.com/zhuzilin/torch_memory_saver.git@${TMS_COMMIT} --no-cache-dir --force-reinstall --no-build-isolation
 
 # DeepGEMM's batch-invariant kernel selection; build the SGLang-compatible wheel.
-RUN git clone https://github.com/zhuzilin/DeepGEMM.git --recursive && \
-    cd DeepGEMM && git checkout ${DEEPGEMM_COMMIT} && \
-    git submodule update --init --recursive && \
-    bash build_sgl_deep_gemm.sh && \
-    pip install --force-reinstall --no-deps dist/sgl_deep_gemm-*.whl && \
-    cd /root/ && rm -rf DeepGEMM
+# FIX-006: keep the base image's sgl-deep-gemm (0.3.0). slime's pinned
+# DeepGEMM builds 0.2.0, which conflicts with the base image PIP_CONSTRAINT.
+RUN echo "using base image sgl-deep-gemm; skip DeepGEMM rebuild"
 
 RUN pip install "nvidia-modelopt[torch]>=0.37.0" --no-build-isolation
 
@@ -128,11 +128,13 @@ RUN pip uninstall -y sgl-deep-ep deep-ep && \
 # --no-build-isolation reuses the installed torch, and --no-deps keeps pip from
 # pulling a second torch/triton over the tested stack. mamba-ssm's setup.py adds its
 # own -gencode list, so this is a long build. Keep it before patches and Slime sources.
-RUN export MAMBA_FORCE_BUILD=TRUE CAUSAL_CONV1D_FORCE_BUILD=TRUE NVCC_APPEND_FLAGS="--threads 4" && \
+# FIX-007: Qwen4 has no Mamba layers. mamba_ssm's pinned commit fails to
+# compile against torch 2.14 headers (std::strong_ordering needs C++20).
+# Keep only causal-conv1d, which Qwen GDN's conv1d needs.
+RUN export CAUSAL_CONV1D_FORCE_BUILD=TRUE NVCC_APPEND_FLAGS="--threads 4" && \
     pip install --no-build-isolation --no-deps "causal-conv1d==${CAUSAL_CONV1D_VERSION}" && \
-    pip install --no-build-isolation --no-deps "https://github.com/state-spaces/mamba/archive/${MAMBA_COMMIT}.tar.gz" && \
     rm -rf /root/.cache/pip
-RUN python -c "import mamba_ssm, causal_conv1d; print('mamba_ssm', mamba_ssm.__version__, 'causal_conv1d', causal_conv1d.__version__)"
+RUN python -c "import causal_conv1d; print('causal_conv1d', causal_conv1d.__version__)"
 
 # PyTorch's dependency metadata pins older NCCL. Restore the tested runtime
 # after resolving dependencies, before the frequently changed patches/sources.

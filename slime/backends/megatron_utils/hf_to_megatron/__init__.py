@@ -11,6 +11,7 @@ from .nemotron_h_vl import nemotron_h_vl_hf_tensor
 from .qwen import mimo_hf_tensor, minimax_m2_hf_tensor, qwen_hf_tensor, qwen_moe_hf_tensor
 from .qwen3_5 import qwen3_5_hf_tensor
 from .qwen3_next import qwen3_next_hf_tensor
+from .qwen4_moe import qwen4_moe_hf_tensor
 
 _LOADERS = {
     "glm5_next": glm5_next_hf_tensor,
@@ -33,6 +34,7 @@ _LOADERS = {
     "qwen3_5_moe": qwen3_5_hf_tensor,
     "qwen3_moe": qwen_moe_hf_tensor,
     "qwen3_next": qwen3_next_hf_tensor,
+    "qwen4_moe": qwen4_moe_hf_tensor,
 }
 
 
