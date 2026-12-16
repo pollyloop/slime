@@ -1,0 +1,9 @@
+# Derived image for Qwen4: SGLang nightly base + HF stack that knows qwen4_moe.
+# Build from the slime repo root:
+#   docker build -f docker/Dockerfile.qwen4 -t slime-qwen4:dev-20261210 .
+FROM slime-qwen4:dev-20261209
+# Qwen4 config uses model_type=qwen4_moe, first recognized in transformers 5.26.
+RUN sed -i 's/^transformers==.*/transformers==5.26.0/' /opt/slime/constraints.txt && \
+    pip install --no-deps --force-reinstall transformers==5.26.0
+# transformers 5.26 requires huggingface-hub >=2.4,<3.0; base has 1.33.0.
+RUN pip install --no-deps --force-reinstall "huggingface-hub==2.6.0"
