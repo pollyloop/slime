@@ -117,6 +117,9 @@ class Qwen4NGramEmbedding(nn.Module):
         self.ngram_embedding = nn.Embedding(padded, head_dim_per_ngram, dtype=dtype or torch.float32, device="cpu")
         # Frozen lookup table: keep it on CPU (host memory) and out of the optimizer.
         self.ngram_embedding.weight.requires_grad_(False)
+        # The 41 GiB frozen table is excluded from Megatron checkpoints; reload it
+        # from --hf-checkpoint when resuming instead of serializing it every save.
+        self.ngram_embedding.weight._slime_reload_from_hf = True
 
     def _apply(self, _fn, _recurse=True):
         # The ~20B n-gram table must not follow model.to(...)/.cuda(); it stays on

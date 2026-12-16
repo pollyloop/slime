@@ -885,6 +885,15 @@ class Qwen4MoeLayer(TransformerLayer):
                 ple_layer_index=ple_layer_ids.index(self.layer_number),
             )
 
+    def sharded_state_dict(self, prefix: str = "", sharded_offsets: tuple = (), metadata=None):
+        sharded_state_dict = super().sharded_state_dict(prefix, sharded_offsets, metadata)
+        # The PLE n-gram table is a frozen 41 GiB CPU parameter. Writing it into
+        # every distributed checkpoint is impractical; it is reloaded from the
+        # initial HF checkpoint on resume (see _slime_reload_from_hf).
+        for key in [k for k in sharded_state_dict if k.endswith("ngram_embedding.weight")]:
+            del sharded_state_dict[key]
+        return sharded_state_dict
+
     def _chunked_hc(self, module, x):
         chunk = int(os.getenv("QSA_HC_CHUNK", "0"))
         if not chunk or x.shape[0] <= chunk or x.shape[1] != 1:
